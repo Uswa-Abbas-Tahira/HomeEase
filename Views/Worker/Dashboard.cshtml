@@ -1,0 +1,71 @@
+@model WorkerDashboardViewModel
+@{
+    ViewData["Title"] = "Worker dashboard";
+}
+
+<section class="marketplace-section">
+    <p class="marketplace-eyebrow">WORKER WORKSPACE</p>
+    <h1>Welcome, @Model.WorkerName</h1>
+    <p class="marketplace-experience">Manage your service profile and keep up with customer requests.</p>
+
+    <div class="worker-dashboard-stats">
+        <article class="worker-dashboard-stat">
+            <span>Pending requests</span>
+            <strong>@Model.PendingRequests</strong>
+        </article>
+        <article class="worker-dashboard-stat">
+            <span>Accepted / active</span>
+            <strong>@Model.ActiveRequests</strong>
+        </article>
+        <article class="worker-dashboard-stat">
+            <span>Payment records</span>
+            <strong>@Model.PaymentRecords</strong>
+        </article>
+    </div>
+
+    <div class="worker-dashboard-actions">
+        <a class="btn btn-primary" asp-action="Requests">View booking requests</a>
+        <a class="btn btn-outline-primary" asp-action="Profile">Manage my profile</a>
+        <a class="btn btn-outline-primary" asp-controller="Support" asp-action="Payments">View earnings</a>
+        <a class="btn btn-outline-secondary" asp-controller="Support" asp-action="ReportIssue">Report an issue</a>
+    </div>
+
+    <div class="marketplace-section-heading mt-5">
+        <div>
+            <p class="marketplace-eyebrow">LATEST ACTIVITY</p>
+            <h2>Recent booking requests</h2>
+        </div>
+        <a class="marketplace-clear-filter" asp-action="Requests">View all requests</a>
+    </div>
+
+    @if (Model.RecentRequests.Count == 0)
+    {
+        <div class="marketplace-empty">
+            <h3>No booking requests yet</h3>
+            <p>New requests for your listed services will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="marketplace-request-list">
+            @foreach (var request in Model.RecentRequests)
+            {
+                <article class="marketplace-request-card">
+                    <div class="marketplace-request-heading">
+                        <div>
+                            <span class="marketplace-category-badge">@request.Category</span>
+                            <h2>Request from @request.CustomerName</h2>
+                        </div>
+                        <span class="marketplace-status">@request.Status</span>
+                    </div>
+                    <p><strong>Preferred time:</strong> @request.RequestedFor.ToString("f")</p>
+                    <p><strong>Starting charge:</strong> PKR @request.StartingCharge.ToString("N0") per @request.ChargeUnit</p>
+                    @if (request.Status == "Pending")
+                    {
+                        <a class="btn btn-primary" asp-action="Requests">Review request</a>
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>

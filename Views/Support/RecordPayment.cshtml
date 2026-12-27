@@ -1,0 +1,37 @@
+@model BookingPaymentViewModel
+@{
+    ViewData["Title"] = "Record payment";
+}
+
+<section class="marketplace-booking-panel">
+    <p class="marketplace-eyebrow">PAYMENT RECORD</p>
+    <h1>@Model.Category with @Model.WorkerName</h1>
+    <p>Starting charge to record: <strong>PKR @Model.Amount.ToString("N2")</strong></p>
+    <p class="form-text">
+        Pay the worker directly using the method you agreed on. This form only records what you report;
+        it does not transfer or verify money. Never enter a PIN, password, or one-time password here.
+        <a asp-action="TrustAndSafety">Read the payment and refund details.</a>
+    </p>
+    <form asp-action="RecordPayment" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="BookingRequestId" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="mb-3">
+            <label asp-for="PaymentMethod" class="form-label">Payment method</label>
+            <select asp-for="PaymentMethod" class="form-select">
+                <option value="">Select a method</option>
+                <option value="Cash">Cash</option>
+                <option value="Easypaisa">Easypaisa</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="Raast">Raast</option>
+            </select>
+            <span asp-validation-for="PaymentMethod" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="TransferReference" class="form-label">Digital transfer reference (optional)</label>
+            <input asp-for="TransferReference" class="form-control" />
+            <span asp-validation-for="TransferReference" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Save payment record</button>
+    </form>
+</section>

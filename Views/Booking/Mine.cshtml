@@ -1,0 +1,203 @@
+@model IReadOnlyList<BookingRequestListItem>
+@{
+    var forWorker = (bool)(ViewData["ForWorker"] ?? false);
+    var notifications = ViewData["Notifications"] as IReadOnlyList<BookingStatusNotification>
+        ?? Array.Empty<BookingStatusNotification>();
+    ViewData["Title"] = forWorker ? "Incoming requests" : "My booking requests";
+}
+
+<section class="marketplace-section">
+    <div class="marketplace-section-heading">
+        <div>
+            <p class="marketplace-eyebrow">HOME SERVICES, MADE EASIER</p>
+            <h1>@(forWorker ? "Incoming booking requests" : "My booking requests")</h1>
+        </div>
+        <a class="btn btn-outline-primary" asp-controller="Home" asp-action="Index">Browse services</a>
+    </div>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="alert alert-success">@message</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    @if (!forWorker)
+    {
+        <section class="marketplace-notifications" aria-labelledby="booking-updates-heading">
+            <h2 id="booking-updates-heading">Booking updates</h2>
+            @if (notifications.Count == 0)
+            {
+                <p>Worker responses to your booking requests will appear here.</p>
+            }
+            else
+            {
+                <div class="marketplace-request-list">
+                    @foreach (var notification in notifications)
+                    {
+                        <article class="marketplace-request-card">
+                            <div class="marketplace-request-heading">
+                                <div>
+                                    <span class="marketplace-category-badge">@notification.Category</span>
+                                    <h3>@notification.WorkerName</h3>
+                                </div>
+                                <span class="marketplace-status">@notification.Status</span>
+                            </div>
+                            <p>
+                                @(notification.Status switch
+                                {
+                                    "Accepted" => "Accepted your booking request.",
+                                    "Rejected" => "Declined your booking request.",
+                                    "Completed" => "Marked your booking as completed.",
+                                    _ => "Updated your booking request."
+                                })
+                                <span>Received @notification.CreatedAt.ToLocalTime().ToString("g")</span>
+                            </p>
+                            @if (notification.ReadAt == null)
+                            {
+                                <form asp-controller="Booking" asp-action="MarkNotificationRead" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="notificationId" value="@notification.NotificationId" />
+                                    <button class="btn btn-outline-primary" type="submit">Mark as read</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <p>Read @notification.ReadAt.Value.ToLocalTime().ToString("g")</p>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (!forWorker && Model.Any(request => request.Status is "Pending" or "Accepted"))
+    {
+        <div class="alert alert-info">
+            You can cancel a pending or accepted request here. Cancelling does not automatically refund money paid directly to a worker.
+            See <a asp-controller="Support" asp-action="TrustAndSafety">Trust &amp; safety</a> for payment and refund details.
+        </div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="marketplace-empty">
+            <h2>No requests yet</h2>
+            <p>@(forWorker ? "New customer requests for your listed services will appear here." : "When you request a booking, you can follow it here.")</p>
+            @if (!forWorker)
+            {
+                <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Find a service</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="marketplace-request-list">
+            @foreach (var request in Model)
+            {
+                <article class="marketplace-request-card">
+                    <div class="marketplace-request-heading">
+                        <div>
+                            <span class="marketplace-category-badge">@request.Category</span>
+                            <h2>@(forWorker ? $"Request from {request.CustomerName}" : request.WorkerName)</h2>
+                        </div>
+                        <span class="marketplace-status">@request.Status</span>
+                    </div>
+                    <p><strong>Preferred time:</strong> @request.RequestedFor.ToString("f")</p>
+                    <p><strong>Service address:</strong> @request.Address</p>
+                    <p><strong>Starting charge:</strong> PKR @request.StartingCharge.ToString("N0") per @request.ChargeUnit</p>
+                    @if (!string.IsNullOrWhiteSpace(request.Notes))
+                    {
+                        <p><strong>Details:</strong> @request.Notes</p>
+                    }
+                    @if (forWorker && request.Status == "Pending")
+                    {
+                        <div class="marketplace-card-actions">
+                            <form asp-controller="Worker" asp-action="UpdateBookingStatus" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="bookingRequestId" value="@request.BookingRequestId" />
+                                <input type="hidden" name="status" value="Accepted" />
+                                <button class="btn btn-primary" type="submit">Accept</button>
+                            </form>
+                            <form asp-controller="Worker" asp-action="UpdateBookingStatus" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="bookingRequestId" value="@request.BookingRequestId" />
+                                <input type="hidden" name="status" value="Rejected" />
+                                <button class="btn btn-outline-danger" type="submit">Reject</button>
+                            </form>
+                        </div>
+                    }
+                    else if (forWorker && request.Status == "Accepted")
+                    {
+                        <form asp-controller="Worker" asp-action="UpdateBookingStatus" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="bookingRequestId" value="@request.BookingRequestId" />
+                            <input type="hidden" name="status" value="Completed" />
+                            <button class="btn btn-primary" type="submit">Mark completed</button>
+                        </form>
+                    }
+                    else if (!forWorker)
+                    {
+                        <div class="marketplace-card-actions">
+                            @if ((request.Status is "Accepted" or "Completed") && request.PaymentId == null)
+                            {
+                                <a class="btn btn-primary" asp-controller="Support" asp-action="RecordPayment" asp-route-bookingRequestId="@request.BookingRequestId">Record payment</a>
+                            }
+                            <a class="btn btn-outline-primary" asp-controller="Support" asp-action="Complaints" asp-route-bookingRequestId="@request.BookingRequestId">Report a complaint</a>
+                            @if (request.Status is "Pending" or "Accepted")
+                            {
+                                <form asp-controller="Booking" asp-action="Cancel" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="bookingRequestId" value="@request.BookingRequestId" />
+                                    <button class="btn btn-outline-danger" type="submit">Cancel request</button>
+                                </form>
+                            }
+                        </div>
+                        @if (request.Status == "Completed")
+                        {
+                            <div class="marketplace-booking-review">
+                                @if (request.Rating.HasValue)
+                                {
+                                    <p class="marketplace-rating">
+                                        Your rating: <span aria-hidden="true">★</span> @request.Rating / 5
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(request.ReviewText))
+                                    {
+                                        <p>@request.ReviewText</p>
+                                    }
+                                }
+                                else
+                                {
+                                    <h3>How was the service?</h3>
+                                    <form asp-controller="Booking" asp-action="Review" method="post" class="marketplace-review-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="BookingRequestId" value="@request.BookingRequestId" />
+                                        <div>
+                                            <label class="form-label" for="rating-@request.BookingRequestId">Rating</label>
+                                            <select class="form-select" id="rating-@request.BookingRequestId" name="Rating" required>
+                                                <option value="">Choose a rating</option>
+                                                <option value="5">5 - Excellent</option>
+                                                <option value="4">4 - Very good</option>
+                                                <option value="3">3 - Good</option>
+                                                <option value="2">2 - Fair</option>
+                                                <option value="1">1 - Poor</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="review-@request.BookingRequestId">Review (optional)</label>
+                                            <textarea class="form-control" id="review-@request.BookingRequestId" name="ReviewText"
+                                                      rows="2" maxlength="1000"></textarea>
+                                        </div>
+                                        <button class="btn btn-primary" type="submit">Submit review</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>

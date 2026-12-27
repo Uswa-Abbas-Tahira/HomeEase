@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Trust and safety";
+}
+
+<section class="marketplace-section marketplace-trust-guide">
+    <p class="marketplace-eyebrow">CLEAR EXPECTATIONS</p>
+    <h1>Trust and safety</h1>
+    <p class="marketplace-trust-intro">
+        Here is what HomeEase does—and does not do—when you book a home service.
+    </p>
+
+    <article class="marketplace-request-card">
+        <h2>Worker profiles and ratings</h2>
+        <p>
+            “Top Rated” means an average rating of at least 4.5 from five or more customer reviews;
+            it is separate from identity verification. An “Identity verified” badge means a HomeEase
+            admin checked the worker’s CNIC against their identity details. CNIC is encrypted in
+            storage and visible only to administrators; it is not shown on public profiles or to
+            workers after submission. HomeEase does not store identity-document images. “Not verified”
+            means no such check is recorded; it is not a rating of the worker’s service.
+        </p>
+    </article>
+
+    <article class="marketplace-request-card">
+        <h2>Payments</h2>
+        <p>
+            HomeEase does not collect, hold, or transfer your money. Agree on the final price and
+            payment method directly with the worker. A payment record on this site is self-reported;
+            it does not prove that money was received or transferred.
+        </p>
+        <p>Never share your password, PIN, or one-time password with a worker or support.</p>
+        @if (User.IsInRole("Customer"))
+        {
+            <a class="btn btn-outline-primary" asp-action="Payments">View payment records</a>
+        }
+    </article>
+
+    <article class="marketplace-request-card">
+        <h2>Cancellations</h2>
+        <p>
+            Customers can cancel a pending or accepted request from My requests. Once a worker marks
+            a booking completed, contact support if there is a problem. Cancelling a request does not
+            automatically reverse a payment made directly to a worker.
+        </p>
+        @if (User.IsInRole("Customer"))
+        {
+            <a class="btn btn-outline-primary" asp-controller="Booking" asp-action="Mine">View my requests</a>
+        }
+    </article>
+
+    <article class="marketplace-request-card">
+        <h2>Complaints and refunds</h2>
+        <p>
+            Customers can report a problem about one of their bookings or send a general complaint,
+            then follow its status under Support. Refund requests for eligible payment records are
+            reviewed by HomeEase support. Submitting a request does not guarantee approval or trigger
+            an automatic transfer; HomeEase cannot automatically reverse payments made directly to workers.
+        </p>
+        @if (User.IsInRole("Customer"))
+        {
+            <a class="btn btn-outline-primary" asp-action="Complaints">Contact support</a>
+        }
+    </article>
+</section>

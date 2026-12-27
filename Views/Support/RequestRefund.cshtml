@@ -1,0 +1,25 @@
+@model RefundFormViewModel
+@{
+    ViewData["Title"] = "Request a refund";
+}
+
+<section class="marketplace-booking-panel">
+    <h1>Request a refund</h1>
+    <p>Payment record #@Model.PaymentId for PKR @Model.Amount.ToString("N2") · @Model.WorkerName</p>
+    <p class="form-text">
+        HomeEase support reviews refund requests. Submitting this form does not guarantee approval or
+        trigger an automatic transfer, and HomeEase cannot automatically reverse a payment made directly
+        to a worker. <a asp-action="TrustAndSafety">Read the refund details.</a>
+    </p>
+    <form asp-action="RequestRefund" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="PaymentId" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="mb-3">
+            <label asp-for="Reason" class="form-label"></label>
+            <textarea asp-for="Reason" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Reason" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit refund request</button>
+    </form>
+</section>

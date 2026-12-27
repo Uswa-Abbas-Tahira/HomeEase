@@ -1,0 +1,53 @@
+@model ComplaintFormViewModel
+@{
+    ViewData["Title"] = "Customer support";
+    var complaints = ViewData["Complaints"] as IReadOnlyList<ComplaintRecord> ?? [];
+}
+
+<section class="marketplace-section">
+    <h1>Customer support</h1>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="alert alert-success">@message</div>
+    }
+    <div class="marketplace-booking-panel">
+        <h2 class="h4">Submit a complaint</h2>
+        <p class="form-text">
+            Link one of your bookings so support can investigate it. Your complaint status will appear below.
+            Do not include passwords, PINs, or one-time passwords.
+        </p>
+        <form asp-action="Complaints" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="mb-3">
+                <label asp-for="BookingRequestId" class="form-label">Booking request ID (optional)</label>
+                <input asp-for="BookingRequestId" class="form-control" type="number" min="1" />
+                <span asp-validation-for="BookingRequestId" class="text-danger"></span>
+                <div class="form-text">Leave blank for a general complaint. If provided, it must be your booking.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label"></label>
+                <textarea asp-for="Description" class="form-control" rows="4"></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Send complaint</button>
+        </form>
+    </div>
+
+    <h2 class="h4 mt-4">Your complaints</h2>
+    @if (complaints.Count == 0)
+    {
+        <p>You have not submitted any complaints.</p>
+    }
+    @foreach (var complaint in complaints)
+    {
+        <article class="marketplace-request-card mb-2">
+            <h3>Complaint #@complaint.ComplaintId · @complaint.Status</h3>
+            <p>@complaint.CreatedAt.ToString("g") · @complaint.Description</p>
+        </article>
+    }
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+
+# Local uploads and machine-specific editor settings
+App_Data/
+.vscode/
+
+# Test output
+TestResults/
+*.trx

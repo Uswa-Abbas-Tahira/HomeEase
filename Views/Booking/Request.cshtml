@@ -1,0 +1,47 @@
+@model BookingRequestViewModel
+@{
+    ViewData["Title"] = "Request a booking";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <a asp-controller="Home" asp-action="Index" class="marketplace-back-link">&larr; Back to services</a>
+        <section class="marketplace-booking-panel">
+            <p class="marketplace-eyebrow">BOOKING REQUEST</p>
+            <h1>@Model.Category with @Model.WorkerName</h1>
+            <p class="marketplace-price"><strong>PKR @Model.StartingCharge.ToString("N0")</strong> per @Model.ChargeUnit <span class="marketplace-muted">(starting charge)</span></p>
+
+            <form asp-action="Request" method="post">
+                @Html.AntiForgeryToken()
+                <input asp-for="ServiceId" type="hidden" />
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="RequestedFor" class="form-label"></label>
+                    <input asp-for="RequestedFor" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="RequestedFor" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label"></label>
+                    <textarea asp-for="Address" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="Address" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Notes" class="form-label"></label>
+                    <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="Notes" class="text-danger"></span>
+                </div>
+                <button type="submit" class="btn btn-primary">Send booking request</button>
+            </form>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const requestedFor = document.getElementById("RequestedFor");
+        const localNow = new Date();
+        localNow.setMinutes(localNow.getMinutes() - localNow.getTimezoneOffset());
+        requestedFor.min = localNow.toISOString().slice(0, 16);
+    </script>
+}

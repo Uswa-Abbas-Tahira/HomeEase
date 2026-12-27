@@ -1,0 +1,133 @@
+@model WorkerProfileEditViewModel
+@{
+    ViewData["Title"] = "Manage worker profile";
+}
+
+<section class="marketplace-booking-panel">
+    <p class="marketplace-eyebrow">YOUR PUBLIC LISTING</p>
+    <h1>Manage worker profile</h1>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    <form asp-action="Profile" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="mb-3">
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ProfilePhoto" class="form-label">Profile photo</label>
+            @if (!string.IsNullOrWhiteSpace(Model.ProfilePhotoFileName))
+            {
+                <div class="mb-2">
+                    <img class="marketplace-profile-photo-preview"
+                         src="@Url.Content($"/worker-photos/{Model.ProfilePhotoFileName}")"
+                         alt="Current profile photo" />
+                </div>
+            }
+            <input asp-for="ProfilePhoto" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+            <span asp-validation-for="ProfilePhoto" class="text-danger"></span>
+            <div class="form-text">Upload a JPG, PNG, or WebP image up to 5 MB.</div>
+            @if (!string.IsNullOrWhiteSpace(Model.ProfilePhotoFileName))
+            {
+                <div class="form-check mt-2">
+                    <input asp-for="RemoveProfilePhoto" class="form-check-input" />
+                    <label asp-for="RemoveProfilePhoto" class="form-check-label">Remove current photo</label>
+                </div>
+            }
+        </div>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label asp-for="City" class="form-label"></label>
+                <input asp-for="City" class="form-control" />
+                <span asp-validation-for="City" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label asp-for="Street" class="form-label"></label>
+                <input asp-for="Street" class="form-control" />
+                <span asp-validation-for="Street" class="text-danger"></span>
+                <div class="form-text">Your street address remains private.</div>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Cnic" class="form-label"></label>
+            <input asp-for="Cnic" type="text" inputmode="numeric" pattern="[0-9]{13}" minlength="13" maxlength="13"
+                   autocomplete="off" class="form-control" />
+            <span asp-validation-for="Cnic" class="text-danger"></span>
+            <div class="form-text">Leave blank to keep your current CNIC. Enter exactly 13 digits to add or replace it. Only administrators can view it; replacing it requires identity verification again.</div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ProviderType" class="form-label"></label>
+            <select asp-for="ProviderType" class="form-select" id="provider-type">
+                <option value="Shop">Shop or business</option>
+                <option value="Freelancer">Freelancer</option>
+            </select>
+            <span asp-validation-for="ProviderType" class="text-danger"></span>
+        </div>
+        <div class="mb-3" id="shop-name-field">
+            <label asp-for="ShopName" class="form-label"></label>
+            <input asp-for="ShopName" class="form-control" />
+            <span asp-validation-for="ShopName" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ExperienceYears" class="form-label"></label>
+            <input asp-for="ExperienceYears" class="form-control" min="0" max="70" />
+            <span asp-validation-for="ExperienceYears" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Bio" class="form-label"></label>
+            <textarea asp-for="Bio" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Bio" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Availability" class="form-label"></label>
+            <input asp-for="Availability" class="form-control" />
+            <span asp-validation-for="Availability" class="text-danger"></span>
+            <small class="marketplace-filter-help">Enter weekdays, weekends, specific days, or 24/7; use a valid range such as 9 AM to 5 PM.</small>
+        </div>
+
+        <h2 class="h4 mt-4">Services and charges</h2>
+        <span asp-validation-for="Services" class="text-danger"></span>
+        @for (var index = 0; index < Model.Services.Count; index++)
+        {
+            <div class="marketplace-service-row mb-2">
+                <input asp-for="Services[index].Category" type="hidden" />
+                <div class="form-check">
+                    <input asp-for="Services[index].IsOffered" class="form-check-input" />
+                    <label class="form-check-label" asp-for="Services[index].IsOffered">@Model.Services[index].Category</label>
+                </div>
+                <div>
+                    <label asp-for="Services[index].StartingCharge" class="form-label">Starting charge (PKR)</label>
+                    <input asp-for="Services[index].StartingCharge" class="form-control" type="number" min="0.01" step="0.01" />
+                    <span asp-validation-for="Services[index].StartingCharge" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="Services[index].ChargeUnit" class="form-label">Charge unit</label>
+                    <select asp-for="Services[index].ChargeUnit" class="form-select">
+                        <option value="hour">Per hour</option>
+                        <option value="job">Per job</option>
+                    </select>
+                </div>
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary mt-3">Save profile</button>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const providerType = document.getElementById("provider-type");
+        const shopNameField = document.getElementById("shop-name-field");
+        function updateShopName() {
+            shopNameField.hidden = providerType.value !== "Shop";
+        }
+        providerType.addEventListener("change", updateShopName);
+        updateShopName();
+    </script>
+}

@@ -1,0 +1,60 @@
+@model CustomerPaymentsViewModel
+@{
+    ViewData["Title"] = Model.IsWorker ? "Worker earnings" : "Payments";
+}
+
+<section class="marketplace-section">
+    <h1>@(Model.IsWorker ? "Worker earnings" : "Payments")</h1>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    @if (!Model.IsWorker)
+    {
+        <h2 class="h4 mt-4">Bookings ready for a payment record</h2>
+        @if (Model.PayableBookings.Count == 0)
+        {
+            <p>No accepted or completed bookings are awaiting a payment record.</p>
+        }
+        @foreach (var booking in Model.PayableBookings)
+        {
+            <article class="marketplace-service-row mb-2">
+                <div>
+                    <h3>@booking.Category with @booking.WorkerName</h3>
+                    <p class="marketplace-price">Starting charge: <strong>PKR @booking.Amount.ToString("N2")</strong></p>
+                </div>
+                <a class="btn btn-primary" asp-action="RecordPayment" asp-route-bookingRequestId="@booking.BookingRequestId">Record payment</a>
+            </article>
+        }
+    }
+
+    <h2 class="h4 mt-4">@(Model.IsWorker ? "Payment and earning records" : "Your payment records")</h2>
+    @if (Model.Records.Count == 0)
+    {
+        <p>No payment records yet.</p>
+    }
+    @foreach (var payment in Model.Records)
+    {
+        <article class="marketplace-request-card mb-2">
+            <h3>PKR @payment.Amount.ToString("N2") · @payment.PaymentStatus</h3>
+            <p>@payment.Category · @payment.PaymentMethod · @payment.PaymentDate.ToString("g")</p>
+            <p>Booking #@payment.BookingRequestId · @(Model.IsWorker ? $"Customer: {payment.CustomerName}" : $"Worker: {payment.WorkerName}")</p>
+            @if (!string.IsNullOrWhiteSpace(payment.TransferReference))
+            {
+                <p>Transfer reference: @payment.TransferReference</p>
+            }
+            @if (!Model.IsWorker && (payment.PaymentStatus is "Recorded" or "Confirmed"))
+            {
+                <a class="btn btn-outline-primary" asp-action="RequestRefund" asp-route-paymentId="@payment.PaymentId">Request refund</a>
+            }
+        </article>
+    }
+    @if (!Model.IsWorker)
+    {
+        <p class="form-text mt-3">
+            HomeEase records payment information only; this website does not process or verify transfers.
+            <a asp-action="TrustAndSafety">Read the payment and refund details.</a>
+        </p>
+    }
+</section>

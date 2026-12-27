@@ -1,0 +1,125 @@
+@model WorkerProfileViewModel
+@{
+    ViewData["Title"] = $"{Model.WorkerName} - Worker profile";
+}
+
+<a class="marketplace-back-link" asp-controller="Home" asp-action="Index">&larr; Back to services</a>
+<section class="marketplace-profile">
+    <div class="marketplace-profile-heading">
+        @if (!string.IsNullOrWhiteSpace(Model.ProfilePhotoFileName))
+        {
+            <img class="marketplace-worker-photo marketplace-worker-photo-large"
+                 src="@Url.Content($"/worker-photos/{Model.ProfilePhotoFileName}")"
+                 alt="Profile photo of @Model.WorkerName" />
+        }
+        else
+        {
+            <span class="marketplace-worker-initial marketplace-worker-initial-large" aria-hidden="true">@Model.WorkerName.Substring(0, 1).ToUpperInvariant()</span>
+        }
+        <div>
+            <p class="marketplace-eyebrow">WORKER PROFILE</p>
+            <h1>@Model.WorkerName</h1>
+            <p class="marketplace-experience">
+                @if (Model.ProviderType == "Shop")
+                {
+                    @Model.ShopName
+                }
+                else
+                {
+                    @:Freelancer
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.City))
+                {
+                    <span>&middot; @Model.City</span>
+                }
+            </p>
+            <p class="marketplace-experience">@Model.ExperienceYears years of experience</p>
+        </div>
+    </div>
+    <div class="marketplace-profile-trust">
+        <span class="@(Model.IsIdentityVerified ? "marketplace-verified-badge" : "marketplace-unverified-badge")">
+            @(Model.IsIdentityVerified ? "Identity verified by HomeEase" : "Identity not verified")
+        </span>
+        @if (Model.IsIdentityVerified && Model.IdentityVerifiedAt.HasValue)
+        {
+            <span>Checked @Model.IdentityVerifiedAt.Value.ToLocalTime().ToString("d")</span>
+        }
+        @if (Model.Trust.IsTopRated)
+        {
+            <span class="marketplace-top-rated-badge" title="Rated at least 4.5 stars across 5 or more completed-job reviews">Top Rated</span>
+        }
+        @if (Model.Trust.ReviewCount > 0)
+        {
+            <p class="marketplace-rating">
+                <span aria-hidden="true">★</span> <strong>@Model.Trust.AverageRating.ToString("0.0")</strong>
+                <span>@Model.Trust.ReviewCount @(Model.Trust.ReviewCount == 1 ? "review" : "reviews")</span>
+            </p>
+        }
+        else
+        {
+            <p class="marketplace-muted">No reviews yet</p>
+        }
+        <p><strong>@Model.Trust.CompletedJobCount</strong> @(Model.Trust.CompletedJobCount == 1 ? "completed job" : "completed jobs")</p>
+        <p>Average response (last 30 days): <strong>@Model.Trust.AverageResponseTimeLabel</strong></p>
+    </div>
+    <h2>About</h2>
+    <p class="marketplace-profile-bio">@Model.Bio</p>
+    <h2>Availability</h2>
+    <p class="marketplace-profile-bio">@Model.Availability</p>
+    <h2>Services and starting charges</h2>
+    <div class="marketplace-service-list">
+        @foreach (var service in Model.Services)
+        {
+            <article class="marketplace-service-row">
+                <div>
+                    <h3>@service.Category</h3>
+                    <p class="marketplace-price"><strong>PKR @service.StartingCharge.ToString("N0")</strong> per @service.ChargeUnit</p>
+                    @if (service.ReviewCount > 0)
+                    {
+                        <p class="marketplace-rating">
+                            <span aria-hidden="true">★</span> @service.AverageRating.ToString("0.0")
+                            <span>(@service.ReviewCount @(service.ReviewCount == 1 ? "review" : "reviews"))</span>
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="marketplace-muted">No reviews yet</p>
+                    }
+                </div>
+                @if (User.IsInRole("Customer"))
+                {
+                    <a class="btn btn-lg marketplace-book-button" asp-controller="Booking" asp-action="Request" asp-route-serviceId="@service.ServiceId">Book</a>
+                }
+                else if (User.Identity?.IsAuthenticated != true)
+                {
+                    <a class="btn btn-lg marketplace-book-button" asp-controller="Auth" asp-action="Login"
+                       asp-route-returnUrl="@Url.Action("Request", "Booking", new { serviceId = service.ServiceId })">Book</a>
+                }
+            </article>
+        }
+    </div>
+    <h2>Customer reviews</h2>
+    @if (Model.Reviews.Count == 0)
+    {
+        <p class="marketplace-muted">No customer reviews yet.</p>
+    }
+    else
+    {
+        <div class="marketplace-review-list">
+            @foreach (var review in Model.Reviews)
+            {
+                <article class="marketplace-review-card">
+                    <div class="marketplace-review-heading">
+                        <strong>@review.Category</strong>
+                        <span class="marketplace-rating"><span aria-hidden="true">★</span> @review.Rating / 5</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(review.ReviewText))
+                    {
+                        <p>@review.ReviewText</p>
+                    }
+                    <p class="marketplace-muted">@review.CreatedAt.ToString("d")</p>
+                </article>
+            }
+        </div>
+    }
+</section>

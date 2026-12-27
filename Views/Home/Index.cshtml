@@ -1,0 +1,345 @@
+@model HomeIndexViewModel
+@{
+    ViewData["Title"] = "Find trusted home services";
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.City)
+        || Model.MinPrice > HomeServicePricing.MinimumFilterPrice
+        || Model.MaxPrice.HasValue
+        || Model.SelectedDays.Count > 0
+        || !string.IsNullOrWhiteSpace(Model.Time);
+}
+
+<section class="marketplace-hero">
+    <div class="marketplace-hero-content">
+        <p class="marketplace-eyebrow">HOME SERVICES, MADE EASIER</p>
+        <h1>Find the right help for your home.</h1>
+        <p>Browse local professionals, compare experience and starting charges, then send a booking request.</p>
+        <a class="btn btn-light btn-lg" href="#services">Explore services</a>
+    </div>
+</section>
+
+<section id="services" class="marketplace-section">
+    <div class="marketplace-section-heading">
+        <div>
+            <p class="marketplace-eyebrow">@(Model.HasPopularServices ? "CUSTOMER FAVORITES" : "WHAT DO YOU NEED?")</p>
+            <h2>@(Model.HasPopularServices ? "Popular services" : "Explore services")</h2>
+        </div>
+        @if (Model.SelectedCategory != null)
+        {
+            <a class="marketplace-clear-filter" asp-action="Index">Show all categories</a>
+        }
+    </div>
+
+    <div class="marketplace-categories">
+        @foreach (var category in Model.Categories)
+        {
+            var selected = string.Equals(category, Model.SelectedCategory, StringComparison.OrdinalIgnoreCase);
+            var categoryIcon = category switch
+            {
+                "Cleaning" => "✨",
+                "Electrical Repairs" => "⚡",
+                "Event Management" => "🎉",
+                "Home Cooking" => "🍳",
+                "Laundry" => "🧺",
+                "Plumbing" => "🔧",
+                _ => "✦"
+            };
+            <a class="marketplace-category @(selected ? "is-selected" : "")"
+               asp-action="Index" asp-route-category="@category">
+                <span class="marketplace-category-icon" aria-hidden="true">@categoryIcon</span>
+                <span class="marketplace-category-content">
+                    <span class="marketplace-category-name">@category</span>
+                    <span class="marketplace-category-caption">Find professionals</span>
+                </span>
+                <span class="marketplace-category-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+        }
+    </div>
+    @if (Model.SelectedCategory == null)
+    {
+        <section class="marketplace-section marketplace-featured-workers" aria-labelledby="featured-workers-heading">
+            <div class="marketplace-section-heading">
+                <div>
+                    <p class="marketplace-eyebrow">CUSTOMER-REVIEWED PROFESSIONALS</p>
+                    <h2 id="featured-workers-heading">Top-rated workers in @Model.FeaturedCity</h2>
+                </div>
+                <form asp-action="Index" method="get" class="marketplace-featured-city-filter">
+                    <label asp-for="FeaturedCity" class="form-label">Choose city</label>
+                    <select asp-for="FeaturedCity" class="form-select" name="featuredCity">
+                        @foreach (var city in HomeEaseCities.All)
+                        {
+                            <option value="@city">@city</option>
+                        }
+                    </select>
+                    <span asp-validation-for="FeaturedCity" class="text-danger"></span>
+                    <button class="btn btn-outline-primary" type="submit">Update city</button>
+                </form>
+            </div>
+            @if (Model.FeaturedWorkers.Count == 0)
+            {
+                <div class="marketplace-empty">
+                    <h3>No Top Rated workers in @Model.FeaturedCity yet</h3>
+                    <p>Workers appear here after earning at least five reviews with an average rating of 4.5 or higher. Try another city or explore a service category.</p>
+                </div>
+            }
+            else
+            {
+                <div class="marketplace-worker-grid">
+                    @foreach (var listing in Model.FeaturedWorkers)
+                    {
+                        <article class="marketplace-worker-card">
+                            <div class="marketplace-worker-card-main">
+                                <div class="marketplace-worker-card-top">
+                                    @if (!string.IsNullOrWhiteSpace(listing.ProfilePhotoFileName))
+                                    {
+                                        <img class="marketplace-worker-photo"
+                                             src="@Url.Content($"/worker-photos/{listing.ProfilePhotoFileName}")"
+                                             alt="Profile photo of @listing.WorkerName" />
+                                    }
+                                    else
+                                    {
+                                        <span class="marketplace-worker-initial" aria-hidden="true">@listing.WorkerName.Substring(0, 1).ToUpperInvariant()</span>
+                                    }
+                                    <div class="marketplace-worker-badges">
+                                        <span class="marketplace-top-rated-badge">Top Rated</span>
+                                        <span class="@(listing.IsIdentityVerified ? "marketplace-verified-badge" : "marketplace-unverified-badge")">
+                                            @(listing.IsIdentityVerified ? "Identity verified" : "Not verified")
+                                        </span>
+                                    </div>
+                                </div>
+                                <h3>@listing.WorkerName</h3>
+                                <p class="marketplace-worker-business">@listing.Category · @listing.City</p>
+                                <p class="marketplace-rating">
+                                    <span aria-hidden="true">★</span> @listing.Trust.AverageRating.ToString("0.0")
+                                    <span>(@listing.Trust.ReviewCount reviews)</span>
+                                </p>
+                                <p class="marketplace-experience">Availability: @listing.Availability</p>
+                                <p class="marketplace-experience">
+                                    @listing.Trust.CompletedJobCount @(listing.Trust.CompletedJobCount == 1 ? "completed job" : "completed jobs")
+                                </p>
+                            </div>
+                            <aside class="marketplace-worker-card-side" aria-label="Price and booking actions">
+                                <p class="marketplace-price">
+                                    <span>Starting at</span>
+                                    <strong>PKR @listing.StartingCharge.ToString("N0")</strong> per @listing.ChargeUnit
+                                </p>
+                                <div class="marketplace-card-actions">
+                                    <a class="btn btn-outline-primary" asp-action="WorkerProfile" asp-route-id="@listing.WorkerUserId">View profile</a>
+                                    @if (User.IsInRole("Customer"))
+                                    {
+                                        <a class="btn btn-lg marketplace-book-button" asp-controller="Booking" asp-action="Request" asp-route-serviceId="@listing.ServiceId">Book</a>
+                                    }
+                                    else if (User.Identity?.IsAuthenticated != true)
+                                    {
+                                        <a class="btn btn-lg marketplace-book-button" asp-controller="Auth" asp-action="Login"
+                                           asp-route-returnUrl="@Url.Action("Request", "Booking", new { serviceId = listing.ServiceId })">Book</a>
+                                    }
+                                </div>
+                            </aside>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+</section>
+
+<section class="marketplace-section">
+    <div class="marketplace-section-heading">
+        <div>
+            <p class="marketplace-eyebrow">COMPARE LOCAL PROFESSIONALS</p>
+            <h2>@(Model.SelectedCategory ?? "Select a category")</h2>
+        </div>
+        @if (User.IsInRole("Worker"))
+        {
+            <a class="btn btn-outline-primary" asp-controller="Worker" asp-action="Requests">View incoming requests</a>
+        }
+    </div>
+
+    @if (Model.SelectedCategory != null)
+    {
+        <form asp-action="Index" method="get" class="marketplace-filters">
+            <input type="hidden" name="category" value="@Model.SelectedCategory" />
+            <div>
+                <label asp-for="City" class="form-label">City</label>
+                <select asp-for="City" class="form-select">
+                    @foreach (var city in HomeEaseCities.All)
+                    {
+                        <option value="@city">@city</option>
+                    }
+                </select>
+                <span asp-validation-for="City" class="text-danger"></span>
+            </div>
+            <div>
+                <label asp-for="MinPrice" class="form-label">Minimum price (PKR)</label>
+                <input asp-for="MinPrice" class="form-control" type="number"
+                       min="@HomeServicePricing.MinimumFilterPrice" step="1" required />
+                <span asp-validation-for="MinPrice" class="text-danger"></span>
+                <small class="marketplace-filter-help">HomeEase minimum: PKR @HomeServicePricing.MinimumFilterPrice.ToString("N0")</small>
+            </div>
+            <div>
+                <label asp-for="MaxPrice" class="form-label">Maximum price (PKR)</label>
+                <input asp-for="MaxPrice" class="form-control" type="number"
+                       min="@HomeServicePricing.MinimumFilterPrice" step="1" />
+                <span asp-validation-for="MaxPrice" class="text-danger"></span>
+            </div>
+            <div>
+                <label class="form-label">Available days</label>
+                <details class="marketplace-day-dropdown">
+                    <summary class="form-select">
+                        @(Model.SelectedDays.Count == 0
+                            ? "Any day"
+                            : $"{Model.SelectedDays.Count} {(Model.SelectedDays.Count == 1 ? "day" : "days")} selected")
+                    </summary>
+                    <div class="marketplace-day-options">
+                        @foreach (var day in HomeServiceDays.All)
+                        {
+                            <label>
+                                <input type="checkbox" name="days" value="@day" class="form-check-input"
+                                       checked="@Model.SelectedDays.Contains(day, StringComparer.OrdinalIgnoreCase)" />
+                                @day
+                            </label>
+                        }
+                    </div>
+                </details>
+                <small class="marketplace-filter-help">Matches workers available on any selected day.</small>
+            </div>
+            <div>
+                <label asp-for="Time" class="form-label">Preferred time (optional)</label>
+                <input asp-for="Time" class="form-control" type="time" />
+                <span asp-validation-for="Time" class="text-danger"></span>
+            </div>
+            <div class="marketplace-filter-actions">
+                <button type="submit" class="btn btn-primary">Apply filters</button>
+                @if (hasFilters)
+                {
+                    <a class="marketplace-clear-filter" asp-action="Index" asp-route-category="@Model.SelectedCategory">Clear</a>
+                }
+            </div>
+        </form>
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    }
+
+    @if (Model.SelectedCategory == null)
+    {
+        <div class="marketplace-empty">
+            <h3>Choose a service category</h3>
+            <p>Select a category above to see workers who offer that service.</p>
+        </div>
+    }
+    else if (!ViewData.ModelState.IsValid)
+    {
+        <div class="marketplace-empty">
+            <h3>Check your filters</h3>
+            <p>Correct the highlighted values to see matching workers.</p>
+        </div>
+    }
+    else if (Model.Listings.Count == 0)
+    {
+        <div class="marketplace-empty">
+            @if (hasFilters)
+            {
+                <h3>No workers match these filters</h3>
+                <p>Try changing your city, price range, selected days, or preferred time.</p>
+            }
+            else
+            {
+                <h3>No worker listings yet</h3>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <p>There are no workers listed for this service yet. Please check back soon.</p>
+                }
+                else
+                {
+                    <p>Be among the first professionals customers can find on HomeEase.</p>
+                    <a class="btn btn-primary" asp-controller="Auth" asp-action="Register">Join as a worker</a>
+                }
+            }
+        </div>
+    }
+    else
+    {
+        <div class="marketplace-worker-grid">
+            @foreach (var listing in Model.Listings)
+            {
+                <article class="marketplace-worker-card">
+                    <div class="marketplace-worker-card-main">
+                        <div class="marketplace-worker-card-top">
+                            @if (!string.IsNullOrWhiteSpace(listing.ProfilePhotoFileName))
+                            {
+                                <img class="marketplace-worker-photo"
+                                     src="@Url.Content($"/worker-photos/{listing.ProfilePhotoFileName}")"
+                                     alt="Profile photo of @listing.WorkerName" />
+                            }
+                            else
+                            {
+                                <span class="marketplace-worker-initial" aria-hidden="true">@listing.WorkerName.Substring(0, 1).ToUpperInvariant()</span>
+                            }
+                            <div class="marketplace-worker-badges">
+                                <span class="marketplace-category-badge">@listing.Category</span>
+                                <span class="@(listing.IsIdentityVerified ? "marketplace-verified-badge" : "marketplace-unverified-badge")"
+                                      title="@(listing.IsIdentityVerified ? "HomeEase admin checked this worker's identity" : "HomeEase has not checked this worker's identity")">
+                                    @(listing.IsIdentityVerified ? "Identity verified" : "Not verified")
+                                </span>
+                                @if (listing.Trust.IsTopRated)
+                                {
+                                    <span class="marketplace-top-rated-badge" title="Rated at least 4.5 stars across 5 or more completed-job reviews">Top Rated</span>
+                                }
+                            </div>
+                        </div>
+                        <h3>@listing.WorkerName</h3>
+                        <p class="marketplace-worker-business">
+                            @if (listing.ProviderType == "Shop")
+                            {
+                                @listing.ShopName
+                            }
+                            else
+                            {
+                                @:Freelancer
+                            }
+                            @if (!string.IsNullOrWhiteSpace(listing.City))
+                            {
+                                <span>&middot; @listing.City</span>
+                            }
+                        </p>
+                        <p class="marketplace-experience">@listing.ExperienceYears years of experience</p>
+                        @if (listing.Trust.ReviewCount > 0)
+                        {
+                            <p class="marketplace-rating" aria-label="@listing.Trust.AverageRating.ToString("0.0") out of 5 from @listing.Trust.ReviewCount reviews">
+                                <span aria-hidden="true">★</span> @listing.Trust.AverageRating.ToString("0.0")
+                                <span>(@listing.Trust.ReviewCount @(listing.Trust.ReviewCount == 1 ? "review" : "reviews"))</span>
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="marketplace-muted">No reviews yet</p>
+                        }
+                        <p class="marketplace-worker-bio">@listing.Bio</p>
+                        <p class="marketplace-experience">Availability: @listing.Availability</p>
+                        <div class="marketplace-worker-trust-stats">
+                            <span><strong>@listing.Trust.CompletedJobCount</strong> @(listing.Trust.CompletedJobCount == 1 ? "completed job" : "completed jobs")</span>
+                            <span>Average response (30 days): <strong>@listing.Trust.AverageResponseTimeLabel</strong></span>
+                        </div>
+                    </div>
+                    <aside class="marketplace-worker-card-side" aria-label="Price and booking actions">
+                        <p class="marketplace-price">
+                            <span>Starting at</span>
+                            <strong>PKR @listing.StartingCharge.ToString("N0")</strong> per @listing.ChargeUnit
+                        </p>
+                        <div class="marketplace-card-actions">
+                            <a class="btn btn-outline-primary" asp-action="WorkerProfile" asp-route-id="@listing.WorkerUserId">View profile</a>
+                            @if (User.IsInRole("Customer"))
+                            {
+                                <a class="btn btn-lg marketplace-book-button" asp-controller="Booking" asp-action="Request" asp-route-serviceId="@listing.ServiceId">Book</a>
+                            }
+                            else if (User.Identity?.IsAuthenticated != true)
+                            {
+                                <a class="btn btn-lg marketplace-book-button" asp-controller="Auth" asp-action="Login"
+                                   asp-route-returnUrl="@Url.Action("Request", "Booking", new { serviceId = listing.ServiceId })">Book</a>
+                            }
+                        </div>
+                    </aside>
+                </article>
+            }
+        </div>
+    }
+</section>

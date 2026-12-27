@@ -1,0 +1,338 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin management";
+}
+
+<section class="marketplace-section">
+    <p class="marketplace-eyebrow">HOME EASE OPERATIONS</p>
+    <h1>Admin management</h1>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="alert alert-success">@message</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    <nav class="marketplace-admin-nav">
+        <a href="#users">Accounts</a>
+        <a href="#bookings">Bookings</a><a href="#payments">Payments</a><a href="#complaints">Complaints</a>
+        <a href="#refunds">Refunds</a><a href="#issues">System issues</a><a href="#categories">Categories</a>
+    </nav>
+    <div class="marketplace-admin-counts">
+        <span class="marketplace-category-badge">Accounts: @Model.Users.Count</span>
+        <span class="marketplace-category-badge">Bookings: @Model.Bookings.Count</span>
+        <span class="marketplace-category-badge">Payments: @Model.Payments.Count</span>
+        <span class="marketplace-category-badge">Complaints: @Model.Complaints.Count</span>
+        <span class="marketplace-category-badge">Refunds: @Model.Refunds.Count</span>
+        <span class="marketplace-category-badge">Issues: @Model.Issues.Count</span>
+    </div>
+    <div class="marketplace-admin-counts">
+        @foreach (var count in Model.StatusCounts)
+        {
+            <span class="marketplace-category-badge">@count.RecordType · @count.Status: @count.Count</span>
+        }
+    </div>
+
+    <section id="users" class="marketplace-admin-section">
+        <h2>Registered accounts (@Model.Users.Count)</h2>
+        <p>
+            Worker CNICs are sensitive: use them only for identity verification and do not share or
+            copy them. CNIC is visible only to administrators and encrypted in storage. Do not upload
+            or store copies of identity documents. Verification is separate from the customer-review-based
+            Top Rated badge.
+        </p>
+        @if (Model.Users.Count == 0)
+        {
+            <p>No accounts have been registered yet.</p>
+        }
+        else
+        {
+            @foreach (var account in Model.Users)
+            {
+                <article class="marketplace-request-card">
+                    <div class="marketplace-request-heading">
+                        <div>
+                            <h3>@account.Name</h3>
+                            <span class="marketplace-category-badge">@account.Role</span>
+                        </div>
+                        <span class="marketplace-status">@(account.IsActive ? "Active" : "Inactive")</span>
+                    </div>
+                    <p><strong>Email:</strong> @account.Email · <strong>Phone:</strong> @account.Phone</p>
+                    @if (!string.IsNullOrWhiteSpace(account.City))
+                    {
+                        <p>
+                            <strong>City:</strong> @account.City
+                            @if (!string.IsNullOrWhiteSpace(account.Street))
+                            {
+                                <span> · <strong>Street:</strong> @account.Street</span>
+                            }
+                        </p>
+                    }
+                    @if (account.Role == "Worker")
+                    {
+                        <details class="mb-3">
+                            <summary>View worker CNIC</summary>
+                            @if (!string.IsNullOrWhiteSpace(account.Cnic))
+                            {
+                                <p class="mt-2 mb-0"><strong>CNIC:</strong> @account.Cnic</p>
+                            }
+                            else
+                            {
+                                <p class="mt-2 mb-0">Not provided for this existing worker account.</p>
+                            }
+                        </details>
+                        <p>
+                            <strong>Provider:</strong> @account.ProviderType
+                            @if (!string.IsNullOrWhiteSpace(account.ShopName))
+                            {
+                                <span> · <strong>Business:</strong> @account.ShopName</span>
+                            }
+                            @if (account.ExperienceYears.HasValue)
+                            {
+                                <span> · <strong>Experience:</strong> @account.ExperienceYears years</span>
+                            }
+                        </p>
+                        @if (!string.IsNullOrWhiteSpace(account.Availability))
+                        {
+                            <p><strong>Availability:</strong> @account.Availability</p>
+                        }
+                        <p>
+                            <strong>Identity status:</strong>
+                            <span class="@(account.IsIdentityVerified ? "marketplace-verified-badge" : "marketplace-unverified-badge")">
+                                @(account.IsIdentityVerified ? "Identity verified" : "Not identity verified")
+                            </span>
+                            @if (account.IsIdentityVerified && account.IdentityVerifiedAt.HasValue)
+                            {
+                                <span> · Checked by @account.IdentityVerifiedBy on @account.IdentityVerifiedAt.Value.ToLocalTime().ToString("g")</span>
+                            }
+                        </p>
+                        @if (account.Cnic != null || account.IsIdentityVerified)
+                        {
+                            <form asp-action="SetWorkerVerification" method="post" class="marketplace-admin-status">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="workerUserId" value="@account.UserId" />
+                                <input type="hidden" name="isVerified" value="@(!account.IsIdentityVerified)" />
+                                <button class="btn @(account.IsIdentityVerified ? "btn-outline-danger" : "btn-outline-primary")" type="submit">
+                                    @(account.IsIdentityVerified ? "Remove verification" : "Mark identity verified")
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <p>Submit the worker's CNIC before recording identity verification.</p>
+                        }
+                    }
+                    <p><strong>Registered:</strong> @account.CreatedAt.ToString("g")</p>
+                </article>
+            }
+        }
+    </section>
+
+    <section id="bookings" class="marketplace-admin-section">
+        <h2>Bookings (@Model.Bookings.Count)</h2>
+        @foreach (var booking in Model.Bookings)
+        {
+            <article class="marketplace-request-card">
+                <h3>#@booking.BookingRequestId · @booking.Category</h3>
+                <p>Customer: @booking.CustomerName · Worker: @booking.WorkerName</p>
+                <p>@booking.RequestedFor.ToString("f") · @booking.Status · @booking.Address</p>
+                @{
+                    var nextStatuses = ManagementStatusTransitions.GetAllowedNextStatuses("Booking", booking.Status);
+                }
+                @if (nextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="marketplace-admin-status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="recordType" value="Booking" />
+                        <input type="hidden" name="recordId" value="@booking.BookingRequestId" />
+                        <select class="form-select" name="status" required>
+                            <option value="">Choose next status</option>
+                            @foreach (var status in nextStatuses)
+                            {
+                                <option value="@status">@status</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" type="submit">Update</button>
+                    </form>
+                }
+                else
+                {
+                    <p>This booking is in a final status.</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section id="payments" class="marketplace-admin-section">
+        <h2>Payments and worker earnings (@Model.Payments.Count)</h2>
+        @foreach (var payment in Model.Payments)
+        {
+            <article class="marketplace-request-card">
+                <h3>Payment #@payment.PaymentId · PKR @payment.Amount.ToString("N2")</h3>
+                <p>Booking #@payment.BookingRequestId · @payment.Category · @payment.PaymentMethod</p>
+                <p>Customer: @payment.CustomerName · Worker earning: @payment.WorkerName</p>
+                @if (!string.IsNullOrWhiteSpace(payment.TransferReference))
+                {
+                    <p>Transfer reference: @payment.TransferReference</p>
+                }
+                @{
+                    var nextStatuses = ManagementStatusTransitions.GetAllowedNextStatuses("Payment", payment.PaymentStatus);
+                }
+                @if (nextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="marketplace-admin-status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="recordType" value="Payment" />
+                        <input type="hidden" name="recordId" value="@payment.PaymentId" />
+                        <select class="form-select" name="status" required>
+                            <option value="">Choose next status</option>
+                            @foreach (var status in nextStatuses)
+                            {
+                                <option value="@status">@status</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" type="submit">Update</button>
+                    </form>
+                }
+                else
+                {
+                    <p>This payment is in a final status.</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section id="complaints" class="marketplace-admin-section">
+        <h2>Complaints (@Model.Complaints.Count)</h2>
+        @foreach (var complaint in Model.Complaints)
+        {
+            <article class="marketplace-request-card">
+                <h3>Complaint #@complaint.ComplaintId · @complaint.Status</h3>
+                <p>Customer: @complaint.CustomerName · Worker: @(complaint.WorkerName ?? "Not linked to a booking")</p>
+                <p>@complaint.Description</p>
+                @{
+                    var nextStatuses = ManagementStatusTransitions.GetAllowedNextStatuses("Complaint", complaint.Status);
+                }
+                @if (nextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="marketplace-admin-status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="recordType" value="Complaint" />
+                        <input type="hidden" name="recordId" value="@complaint.ComplaintId" />
+                        <select class="form-select" name="status" required>
+                            <option value="">Choose next status</option>
+                            @foreach (var status in nextStatuses)
+                            {
+                                <option value="@status">@status</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" type="submit">Update</button>
+                    </form>
+                }
+                else
+                {
+                    <p>This complaint is in a final status.</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section id="refunds" class="marketplace-admin-section">
+        <h2>Refund requests (@Model.Refunds.Count)</h2>
+        @foreach (var refund in Model.Refunds)
+        {
+            <article class="marketplace-request-card">
+                <h3>Refund #@refund.RefundRequestId · PKR @refund.Amount.ToString("N2")</h3>
+                <p>Customer: @refund.CustomerName · Worker: @refund.WorkerName · Payment #@refund.PaymentId</p>
+                <p>@refund.Reason · @refund.Status</p>
+                @{
+                    var nextStatuses = ManagementStatusTransitions.GetAllowedNextStatuses("Refund", refund.Status);
+                }
+                @if (nextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="marketplace-admin-status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="recordType" value="Refund" />
+                        <input type="hidden" name="recordId" value="@refund.RefundRequestId" />
+                        <select class="form-select" name="status" required>
+                            <option value="">Choose next status</option>
+                            @foreach (var status in nextStatuses)
+                            {
+                                <option value="@status">@status</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" type="submit">Update</button>
+                    </form>
+                }
+                else
+                {
+                    <p>This refund is in a final status.</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section id="issues" class="marketplace-admin-section">
+        <h2>Reported system issues (@Model.Issues.Count)</h2>
+        @foreach (var issue in Model.Issues)
+        {
+            <article class="marketplace-request-card">
+                <h3>Issue #@issue.IssueId · @issue.Status</h3>
+                <p>Reported by @issue.ReportedBy · @issue.ReportDate.ToString("g")</p>
+                <p>@issue.Description</p>
+                @{
+                    var nextStatuses = ManagementStatusTransitions.GetAllowedNextStatuses("Issue", issue.Status);
+                }
+                @if (nextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="marketplace-admin-status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="recordType" value="Issue" />
+                        <input type="hidden" name="recordId" value="@issue.IssueId" />
+                        <select class="form-select" name="status" required>
+                            <option value="">Choose next status</option>
+                            @foreach (var status in nextStatuses)
+                            {
+                                <option value="@status">@status</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" type="submit">Update</button>
+                    </form>
+                }
+                else
+                {
+                    <p>This issue is in a final status.</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section id="categories" class="marketplace-admin-section">
+        <h2>Service categories</h2>
+        <form asp-action="CreateCategory" method="post" class="marketplace-category-create">
+            @Html.AntiForgeryToken()
+            <input class="form-control" name="ServiceName" maxlength="50" placeholder="New category name" required />
+            <input class="form-control" name="Description" maxlength="300" placeholder="Description" />
+            <button type="submit" class="btn btn-primary">Add category</button>
+        </form>
+        @foreach (var category in Model.Categories)
+        {
+            <article class="marketplace-service-row">
+                <div>
+                    <h3>@category.ServiceName</h3>
+                    <p>@category.Description</p>
+                </div>
+                <form asp-action="SetCategoryActive" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="categoryId" value="@category.ServiceCategoryId" />
+                    <input type="hidden" name="isActive" value="@(!category.IsActive)" />
+                    <button class="btn @(category.IsActive ? "btn-outline-danger" : "btn-outline-primary")" type="submit">
+                        @(category.IsActive ? "Deactivate" : "Activate")
+                    </button>
+                </form>
+            </article>
+        }
+    </section>
+</section>
